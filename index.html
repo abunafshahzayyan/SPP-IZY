@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>SPP IZY — Dashboard Final</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+.card{display:flex;flex-direction:column;gap:0.25rem;padding:0.5rem;border-radius:0.5rem;background:white;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.status-badge{font-size:.7rem;font-weight:700;padding:.15rem .35rem;border-radius:.25rem;}
+.lunas{background:#dcfce7;color:#166534;}
+.belum{background:#fee2e2;color:#991b1b;}
+#logoPreview{max-height:40px;object-fit:contain;margin-right:.5rem;border-radius:6px;}
+#ttdPreview{max-height:40px;object-fit:contain;margin-left:0.5rem;}
+.smooth-tab{transition:all .35s ease;}
+table td, table th{border:1px solid #e5e7eb;padding:6px;font-size:12px;}
+@media(max-width:640px){.card{padding:.5rem;}table td,table th{font-size:10px;padding:4px;}input,select,button{font-size:12px;}}
+</style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+<div class="container mx-auto p-2 max-w-5xl">
+
+<!-- HEADER -->
+<div class="flex flex-wrap items-center justify-between mb-3">
+  <div class="flex items-center gap-2">
+    <img id="logoPreview" src="" alt="Logo" class="hidden">
+    <div>
+      <h1 class="text-xl font-bold text-indigo-700">SPP IZY</h1>
+      <div class="text-xs text-gray-500">Dashboard SPP — Firebase</div>
+    </div>
+  </div>
+  <div class="flex flex-col items-end gap-1">
+    <div class="flex gap-1">
+      <button id="btnUploadLogo" class="bg-indigo-600 text-white px-3 py-1 rounded text-xs">Upload Logo</button>
+      <button id="btnDeleteLogo" class="bg-red-500 text-white px-3 py-1 rounded text-xs hidden">Hapus Logo</button>
+    </div>
+    <div id="storageUsage" class="text-xs text-gray-600">LocalStorage terpakai: 0 KB</div>
+    <input type="file" id="logoUpload" accept="image/*" class="hidden">
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="flex gap-1 mb-2 flex-wrap">
+  <button id="tabTransaksi" class="flex-1 bg-indigo-600 text-white py-2 rounded text-xs font-semibold">Transaksi</button>
+  <button id="tabRekap" class="flex-1 bg-gray-200 text-gray-800 py-2 rounded text-xs font-semibold">Rekap</button>
+  <button id="tabDaftarSiswa" class="flex-1 bg-gray-200 text-gray-800 py-2 rounded text-xs font-semibold">Daftar Siswa</button>
+</div>
+
+<!-- CONTENT TRANSAKSI -->
+<div id="contentTransaksi" class="smooth-tab">
+  <div class="bg-white p-3 rounded shadow mb-2">
+    <div class="mb-2">
+      <label class="text-xs font-semibold">Nama Kepala Sekolah</label>
+      <input type="text" id="kepalaSekolah" class="border rounded px-2 py-1 text-xs w-full" placeholder="Nama Kepala Sekolah...">
+      <label for="ttdUpload" class="block text-sm">Upload Tanda Tangan Kepala Sekolah:</label>
+      <input type="file" id="ttdUpload" accept="image/*" class="mb-2">
+      <img id="ttdPreview" src="" alt="TTD" class="hidden max-h-20 mb-2">
+    </div>
+    <form id="form" class="grid gap-1">
+      <div class="grid grid-cols-2 gap-1">
+        <div>
+          <label for="tanggal" class="text-xs font-semibold">Tanggal Bayar</label>
+          <input type="date" id="tanggal" class="border rounded px-2 py-1 text-xs w-full" required>
+        </div>
+        <div>
+          <label for="nama" class="text-xs font-semibold">Nama Siswa</label>
+          <input list="namaList" id="nama" class="border rounded px-2 py-1 text-xs w-full" placeholder="Pilih nama..." required>
+          <datalist id="namaList"></datalist>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-1">
+        <div>
+          <label for="kelas" class="text-xs font-semibold">Kelas</label>
+          <select id="kelas" class="border rounded px-2 py-1 text-xs w-full" required><option value="">Kelas</option></select>
+        </div>
+        <div>
+          <label for="bulan" class="text-xs font-semibold">Bulan Bayar</label>
+          <select id="bulan" class="border rounded px-2 py-1 text-xs w-full" required>
+            <option value="">Bulan Bayar</option>
+            <option>JANUARI</option><option>FEBRUARI</option><option>MARET</option><option>APRIL</option><option>MEI</option><option>JUNI</option>
+            <option>JULI</option><option>AGUSTUS</option><option>SEPTEMBER</option><option>OKTOBER</option><option>NOVEMBER</option><option>DESEMBER</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-1">
+        <div>
+          <label for="spp" class="text-xs font-semibold">SPP (per bulan)</label>
+          <input type="text" id="spp" class="border rounded px-2 py-1 text-xs w-full" value="Rp 0" required>
+        </div>
+        <div>
+          <label for="bayar" class="text-xs font-semibold">Bayar</label>
+          <input type="text" id="bayar" class="border rounded px-2 py-1 text-xs w-full" value="Rp 0" required>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1 mt-1">
+        <button type="submit" id="btnSave" class="bg-indigo-600 text-white px-2 py-1 rounded text-xs">Simpan</button>
+        <button type="button" id="btnClearForm" class="bg-gray-200 text-gray-800 px-2 py-1 rounded text-xs">Kosongkan</button>
+        <button type="button" id="btnCancelEdit" class="bg-red-500 text-white px-2 py-1 rounded text-xs hidden">Batal Edit</button>
+      </div>
+    </form>
+  </div>
+  <div class="mb-2 space-y-1">
+    <div class="grid grid-cols-1 gap-1">
+      <input id="filterNama" placeholder="Filter: Nama" class="border rounded px-2 py-1 w-full text-xs">
+    </div>
+    <div class="grid grid-cols-3 gap-1">
+      <input id="filterBulan" placeholder="Filter: Bulan" class="border rounded px-2 py-1 text-xs w-full">
+      <input id="filterKelas" placeholder="Filter: Kelas" class="border rounded px-2 py-1 text-xs w-full">
+      <input id="filterStatus" placeholder="Filter: Status (LUNAS/BELUM LUNAS)" class="border rounded px-2 py-1 text-xs w-full">
+    </div>
+    <div class="flex flex-wrap gap-1 mt-1">
+      <button id="btnReset" class="bg-red-500 text-white px-2 py-1 rounded text-xs">Reset Filter</button>
+      <button id="btnCSV" class="bg-green-500 text-white px-2 py-1 rounded text-xs">Export CSV</button>
+      <button id="btnExcel" class="bg-green-600 text-white px-2 py-1 rounded text-xs">Export Excel</button>
+      <button id="btnPDF" class="bg-yellow-500 text-white px-2 py-1 rounded text-xs">Export PDF</button>
+      <button id="btnPDFperSiswa" class="bg-yellow-600 text-white px-2 py-1 rounded text-xs">PDF per Siswa</button>
+      <button id="btnImport" class="bg-blue-500 text-white px-2 py-1 rounded text-xs">Import (CSV/XLSX)</button>
+      <input type="file" id="fileImport" accept=".csv,.xlsx,.xls" class="hidden">
+    </div>
+  </div>
+  <div id="txContainer" class="space-y-1 mb-2"></div>
+</div>
+
+<!-- REKAP -->
+<div id="contentRekap" class="hidden smooth-tab">
+  <div class="bg-white p-3 rounded shadow mb-2">
+    <h2 class="text-sm font-bold mb-1">Rekapitulasi SPP</h2>
+    <div id="rekapRingkasan" class="space-y-1 text-xs"></div>
+  </div>
+</div>
+
+<!-- DAFTAR SISWA -->
+<div id="contentDaftarSiswa" class="hidden smooth-tab">
+  <div class="bg-white p-3 rounded shadow mb-2">
+    <label class="text-xs font-semibold">Tambah/Edit Nama Siswa</label>
+    <div class="flex gap-1 mt-1 flex-wrap">
+      <input type="text" id="inputSiswa" class="border rounded px-2 py-1 text-xs flex-1" placeholder="Nama siswa...">
+      <select id="inputKelas" class="border rounded px-2 py-1 text-xs">
+        <option value="">Pilih Kelas</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option>
+      </select>
+      <button id="btnAddSiswa" class="bg-indigo-600 text-white px-2 py-1 rounded text-xs">Tambah/Update</button>
+    </div>
+    <ul id="listSiswa" class="list-disc pl-5 mt-1 text-xs"></ul>
+  </div>
+</div>
+
+<script>
+// ================== UTILS ==================
+function safeParseJSON(v,fallback){ try{ return JSON.parse(v||'null')||fallback; } catch(e){ return fallback; } }
+function formatRupiah(v){ const n=Number(String(v).replace(/\D/g,''))||0; return 'Rp '+n.toLocaleString('id-ID'); }
+function parseRupiah(v){ if(v===undefined||v===null)return 0; return Number(String(v).replace(/\D/g,''))||0; }
+function updateStorageUsage(){ const el=document.getElementById('storageUsage'); el.innerText='LocalStorage terpakai: '+Math.round(JSON.stringify(localStorage).length/1024)+' KB'; }
+
+// ================== FIREBASE ==================
+const firebaseConfig = {
+  apiKey: "AIzaSyAXyJVgw9zCHtBmBpPOaAEVitjNmO2Z_Po",
+  authDomain: "spp-izy-ae0b0.firebaseapp.com",
+  databaseURL: "https://spp-izy-ae0b0-default-rtdb.firebaseio.com",
+  projectId: "spp-izy-ae0b0",
+  storageBucket: "spp-izy-ae0b0.firebasestorage.app",
+  messagingSenderId: "552186106979",
+  appId: "1:552186106979:web:d178c43c0ee61cb5e5d456"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ================== GLOBAL ==================
+let dataTransaksi=[], daftarSiswa=[], editKey=null, editSiswaKey=null;
+
+// ================== LOGO & TTD ==================
+const logoPreview = document.getElementById('logoPreview'), logoUpload = document.getElementById('logoUpload'), btnUploadLogo = document.getElementById('btnUploadLogo'), btnDeleteLogo = document.getElementById('btnDeleteLogo');
+const ttdUpload = document.getElementById('ttdUpload'), ttdPreview = document.getElementById('ttdPreview');
+const kepalaInput = document.getElementById('kepalaSekolah');
+kepalaInput.value = localStorage.getItem('kepalaSekolah')||'';
+kepalaInput.addEventListener('input',()=>{ localStorage.setItem('kepalaSekolah',kepalaInput.value); updateStorageUsage(); });
+function loadLogo(){ const d=localStorage.getItem('sppLogo'); if(d){ logoPreview.src=d; logoPreview.classList.remove('hidden'); btnUploadLogo.classList.add('hidden'); btnDeleteLogo.classList.remove('hidden'); } else{ logoPreview.classList.add('hidden'); btnUploadLogo.classList.remove('hidden'); btnDeleteLogo.classList.add('hidden'); } updateStorageUsage(); }
+btnUploadLogo.onclick=()=>logoUpload.click();
+logoUpload.onchange=e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ localStorage.setItem('sppLogo',r.result); loadLogo(); }; r.readAsDataURL(f); };
+btnDeleteLogo.onclick=()=>{ if(confirm('Hapus logo?')){ localStorage.removeItem('sppLogo'); loadLogo(); } };
+loadLogo();
+const savedTTD = localStorage.getItem('kepalaSekolahTTD'); if(savedTTD){ ttdPreview.src=savedTTD; ttdPreview.classList.remove('hidden'); updateStorageUsage(); }
+ttdUpload.addEventListener('change',e=>{ const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=()=>{ localStorage.setItem('kepalaSekolahTTD',r.result); ttdPreview.src=r.result; ttdPreview.classList.remove('hidden'); updateStorageUsage(); }; r.readAsDataURL(file); });
+
+// ================== FIREBASE CRUD ==================
+function saveTransaksiFirebase(tx,key=null){ if(key){ db.ref('transaksi/'+key).set(tx); } else{ db.ref('transaksi').push(tx); } }
+function deleteTransaksiFirebase(key){ db.ref('transaksi/'+key).remove(); }
+db.ref('transaksi').on('value',snap=>{ const d=snap.val(); dataTransaksi=d?Object.entries(d).map(([k,v])=>({...v,key:k})):[]; renderTransaksi(); renderRekap(); });
+
+function saveSiswaFirebase(s,key=null){ if(key){ db.ref('siswa/'+key).set(s); } else{ db.ref('siswa').push(s); } }
+function deleteSiswaFirebase(key){ db.ref('siswa/'+key).remove(); }
+db.ref('siswa').on('value',snap=>{ const d=snap.val(); daftarSiswa=d?Object.entries(d).map(([k,v])=>({...v,key:k})):[]; renderDaftarSiswa(); });
+
+// ================== RENDER ==================
+const txContainer=document.getElementById('txContainer'), listSiswa=document.getElementById('listSiswa'), namaList=document.getElementById('namaList'), kelasSelect=document.getElementById('kelas'), inputKelas=document.getElementById('inputKelas'), inputSiswa=document.getElementById('inputSiswa');
+
+function renderTransaksi(){
+  txContainer.innerHTML='';
+  dataTransaksi.forEach(t=>{
+    const div=document.createElement('div'); 
+    div.className='card flex justify-between items-center text-xs';
+    const bayarNum=parseRupiah(t.bayar), sppNum=parseRupiah(t.spp), selisih=bayarNum-sppNum;
+    let statusText=selisih>=0?'LUNAS':`-${formatRupiah(Math.abs(selisih))}`;
+    const statusClass=selisih>=0?'lunas':'belum';
+    div.innerHTML=`<div><b>${t.nama}</b> | ${t.kelas} | ${t.bulan}<br>${t.tanggal} | SPP: ${t.spp} | Bayar: ${t.bayar} | <span class="status-badge ${statusClass}" style="color:${selisih<0?'#991b1b':''}">${statusText}</span></div><div class="flex gap-1"><button class="bg-yellow-500 text-white px-1 rounded editBtn">Edit</button><button class="bg-red-500 text-white px-1 rounded delBtn">Hapus</button></div>`;
+    txContainer.appendChild(div);
+    div.querySelector('.editBtn').onclick=()=>{ editKey=t.key; tanggal.value=t.tanggal; nama.value=t.nama; kelas.value=t.kelas; bulan.value=t.bulan; spp.value=t.spp; bayar.value=t.bayar; document.getElementById('btnCancelEdit').classList.remove('hidden'); };
+    div.querySelector('.delBtn').onclick=()=>{ if(confirm('Hapus transaksi?')) deleteTransaksiFirebase(t.key); };
+  });
+}
+
+function renderRekap(){
+  const el=document.getElementById('rekapRingkasan'); el.innerHTML='';
+  const siswaMap={};
+  dataTransaksi.forEach(t=>{ if(!siswaMap[t.nama]) siswaMap[t.nama]={totalSPP:0,totalBayar:0}; siswaMap[t.nama].totalSPP+=parseRupiah(t.spp); siswaMap[t.nama].totalBayar+=parseRupiah(t.bayar); });
+  Object.entries(siswaMap).forEach(([n,v])=>{ const div=document.createElement('div'); div.className='text-xs'; div.innerText=`${n} | Total SPP: Rp ${v.totalSPP.toLocaleString()} | Total Bayar: Rp ${v.totalBayar.toLocaleString()} | Sisa: Rp ${(v.totalSPP-v.totalBayar).toLocaleString()}`; el.appendChild(div); });
+}
+
+function renderDaftarSiswa(){
+  listSiswa.innerHTML=''; namaList.innerHTML=''; kelasSelect.innerHTML='<option value="">Kelas</option>';
+  daftarSiswa.forEach(s=>{ 
+    const li=document.createElement('li'); li.innerText=`${s.nama} | Kelas ${s.kelas}`;
+    const editBtn=document.createElement('button'); editBtn.innerText='Edit'; editBtn.className='bg-yellow-500 text-white px-1 ml-1 rounded text-xs'; editBtn.onclick=()=>{ inputSiswa.value=s.nama; inputKelas.value=s.kelas; editSiswaKey=s.key; }; 
+    const delBtn=document.createElement('button'); delBtn.innerText='Hapus'; delBtn.className='bg-red-500 text-white px-1 ml-1 rounded text-xs'; delBtn.onclick=()=>{ if(confirm('Hapus siswa?')) deleteSiswaFirebase(s.key); }; 
+    li.appendChild(editBtn); li.appendChild(delBtn); listSiswa.appendChild(li); 
+    const opt=document.createElement('option'); opt.value=s.nama; namaList.appendChild(opt);
+    if(!Array.from(kelasSelect.options).some(o=>o.value===s.kelas)){ const kopt=document.createElement('option'); kopt.value=s.kelas; kopt.innerText=s.kelas; kelasSelect.appendChild(kopt); }
+  });
+}
+
+// ================== FORM ==================
+const form=document.getElementById('form'), tanggal=document.getElementById('tanggal'), nama=document.getElementById('nama'), kelas=document.getElementById('kelas'), bulan=document.getElementById('bulan'), spp=document.getElementById('spp'), bayar=document.getElementById('bayar'), btnCancelEdit=document.getElementById('btnCancelEdit');
+
+form.onsubmit=e=>{ e.preventDefault(); const tData={tanggal:tanggal.value,nama:nama.value,kelas:kelas.value,bulan:bulan.value,spp:spp.value,bayar:bayar.value}; if(editKey){ saveTransaksiFirebase(tData,editKey); editKey=null; btnCancelEdit.classList.add('hidden'); } else saveTransaksiFirebase(tData); form.reset(); };
+btnCancelEdit.onclick=()=>{ editKey=null; form.reset(); btnCancelEdit.classList.add('hidden'); };
+document.getElementById('btnClearForm').onclick=()=>{ editKey=null; form.reset(); btnCancelEdit.classList.add('hidden'); };
+
+// ================== INPUT RUPIAH & AUTO KELAS ==================
+spp.addEventListener('input',()=>{ spp.value = formatRupiah(spp.value); });
+bayar.addEventListener('input',()=>{ bayar.value = formatRupiah(bayar.value); });
+nama.addEventListener('input', ()=>{ const siswa = daftarSiswa.find(s=>s.nama.toLowerCase() === nama.value.toLowerCase()); if(siswa) kelas.value = siswa.kelas; });
+
+// ================== DAFTAR SISWA ==================
+document.getElementById('btnAddSiswa').onclick=()=>{ const name=inputSiswa.value.trim(), kel=inputKelas.value.trim(); if(!name||!kel)return alert('Nama & kelas harus diisi'); if(editSiswaKey){ saveSiswaFirebase({nama:name,kelas:kel},editSiswaKey); editSiswaKey=null; } else saveSiswaFirebase({nama:name,kelas:kel}); inputSiswa.value=''; inputKelas.value=''; };
+
+// ================== TABS ==================
+const tabTransaksi=document.getElementById('tabTransaksi'), tabRekap=document.getElementById('tabRekap'), tabDaftarSiswa=document.getElementById('tabDaftarSiswa'), contentTransaksi=document.getElementById('contentTransaksi'), contentRekap=document.getElementById('contentRekap'), contentDaftarSiswa=document.getElementById('contentDaftarSiswa');
+tabTransaksi.onclick=()=>{ contentTransaksi.classList.remove('hidden'); contentRekap.classList.add('hidden'); contentDaftarSiswa.classList.add('hidden'); tabTransaksi.classList.add('bg-indigo-600','text-white'); tabRekap.classList.remove('bg-indigo-600','text-white'); tabDaftarSiswa.classList.remove('bg-indigo-600','text-white'); };
+tabRekap.onclick=()=>{ contentTransaksi.classList.add('hidden'); contentRekap.classList.remove('hidden'); contentDaftarSiswa.classList.add('hidden'); tabTransaksi.classList.remove('bg-indigo-600','text-white'); tabRekap.classList.add('bg-indigo-600','text-white'); tabDaftarSiswa.classList.remove('bg-indigo-600','text-white'); };
+tabDaftarSiswa.onclick=()=>{ contentTransaksi.classList.add('hidden'); contentRekap.classList.add('hidden'); contentDaftarSiswa.classList.remove('hidden'); tabTransaksi.classList.remove('bg-indigo-600','text-white'); tabRekap.classList.remove('bg-indigo-600','text-white'); tabDaftarSiswa.classList.add('bg-indigo-600','text-white'); };
+
+// ================== FILTER ==================
+const filterNama=document.getElementById('filterNama'), filterBulan=document.getElementById('filterBulan'), filterKelas=document.getElementById('filterKelas'), filterStatus=document.getElementById('filterStatus'), btnReset=document.getElementById('btnReset');
+function applyFilter(){ let filtered=dataTransaksi; if(filterNama.value) filtered=filtered.filter(t=>t.nama.toLowerCase().includes(filterNama.value.toLowerCase())); if(filterBulan.value) filtered=filtered.filter(t=>t.bulan.toLowerCase().includes(filterBulan.value.toLowerCase())); if(filterKelas.value) filtered=filtered.filter(t=>t.kelas.toLowerCase().includes(filterKelas.value.toLowerCase())); if(filterStatus.value){ filtered=filtered.filter(t=>{ const sel= parseRupiah(t.bayar)-parseRupiah(t.spp); if(filterStatus.value.toLowerCase()==='lunas') return sel>=0; else if(filterStatus.value.toLowerCase()==='belum lunas') return sel<0; return true; }); } renderTransaksiFiltered(filtered); }
+function renderTransaksiFiltered(arr){ txContainer.innerHTML=''; arr.forEach(t=>{ const div=document.createElement('div'); div.className='card flex justify-between items-center text-xs'; const bayarNum=parseRupiah(t.bayar), sppNum=parseRupiah(t.spp), selisih=bayarNum-sppNum; let statusText=selisih>=0?'LUNAS':`-${formatRupiah(Math.abs(selisih))}`; const statusClass=selisih>=0?'lunas':'belum'; div.innerHTML=`<div><b>${t.nama}</b> | ${t.kelas} | ${t.bulan}<br>${t.tanggal} | SPP: ${t.spp} | Bayar: ${t.bayar} | <span class="status-badge ${statusClass}" style="color:${selisih<0?'#991b1b':''}">${statusText}</span></div><div class="flex gap-1"><button class="bg-yellow-500 text-white px-1 rounded editBtn">Edit</button><button class="bg-red-500 text-white px-1 rounded delBtn">Hapus</button></div>`; txContainer.appendChild(div); div.querySelector('.editBtn').onclick=()=>{ editKey=t.key; tanggal.value=t.tanggal; nama.value=t.nama; kelas.value=t.kelas; bulan.value=t.bulan; spp.value=t.spp; bayar.value=t.bayar; btnCancelEdit.classList.remove('hidden'); }; div.querySelector('.delBtn').onclick=()=>{ if(confirm('Hapus transaksi?')) deleteTransaksiFirebase(t.key); }; }); }
+[filterNama,filterBulan,filterKelas,filterStatus].forEach(el=>el.addEventListener('input',applyFilter));
+btnReset.onclick=()=>{ filterNama.value=''; filterBulan.value=''; filterKelas.value=''; filterStatus.value=''; applyFilter(); };
+
+// ================== EXPORT ==================
+document.getElementById('btnCSV').onclick=()=>{
+  let csv='Nama,Kelas,Bulan,Tanggal,SPP,Bayar\n'; dataTransaksi.forEach(t=>{ csv+=`${t.nama},${t.kelas},${t.bulan},${t.tanggal},${parseRupiah(t.spp)},${parseRupiah(t.bayar)}\n`; });
+  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='transaksi.csv'; a.click();
+};
+document.getElementById('btnExcel').onclick=()=>{
+  const ws=XLSX.utils.json_to_sheet(dataTransaksi.map(t=>({Nama:t.nama,Kelas:t.kelas,Bulan:t.bulan,Tanggal:t.tanggal,SPP:parseRupiah(t.spp),Bayar:parseRupiah(t.bayar)})));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Transaksi'); XLSX.writeFile(wb,'transaksi.xlsx');
+};
+document.getElementById('btnPDF').onclick=()=>{
+  const { jsPDF } = window.jspdf; const doc=new jsPDF(); doc.setFontSize(10); doc.text('SPP IZY — Transaksi',10,10); const rows=dataTransaksi.map(t=>[t.nama,t.kelas,t.bulan,t.tanggal,parseRupiah(t.spp),parseRupiah(t.bayar)]); doc.autoTable({ head:[['Nama','Kelas','Bulan','Tanggal','SPP','Bayar']], body:rows, startY:15 }); doc.save('transaksi.pdf');
+};
+document.getElementById('btnPDFperSiswa').onclick=()=>{
+  const { jsPDF } = window.jspdf;
+  const grouped={}; dataTransaksi.forEach(t=>{ if(!grouped[t.nama]) grouped[t.nama]=[]; grouped[t.nama].push(t); });
+  Object.entries(grouped).forEach(([namaSiswa,txs],idx)=>{
+    const doc=new jsPDF(); doc.setFontSize(10);
+    if(localStorage.getItem('sppLogo')){ const img=new Image(); img.src=localStorage.getItem('sppLogo'); doc.addImage(img,'PNG',10,5,30,20); }
+    doc.text(`Transaksi ${namaSiswa}`,50,15); if(localStorage.getItem('kepalaSekolah')) doc.text(`Kepala Sekolah: ${localStorage.getItem('kepalaSekolah')}`,10,280);
+    if(localStorage.getItem('kepalaSekolahTTD')){ const img=new Image(); img.src=localStorage.getItem('kepalaSekolahTTD'); doc.addImage(img,'PNG',150,270,40,15); }
+    const rows=txs.map(t=>[t.nama,t.kelas,t.bulan,t.tanggal,parseRupiah(t.spp),parseRupiah(t.bayar)]); doc.autoTable({ head:[['Nama','Kelas','Bulan','Tanggal','SPP','Bayar']], body:rows, startY:30 }); doc.save(`${namaSiswa}.pdf`);
+  });
+};
+</script>
+</div>
+</body>
+</html>
